@@ -15,7 +15,7 @@ DAOs leak everything: how whales vote, what the treasury is about to do, and how
 7. **Shareable clearance**: the proposer or recipient can grant amount-visibility to *any* address, any time: a council member, a co-signer, a lawyer. User-controlled selective disclosure, not a fixed tier list.
 8. **Cancel**: the proposer can withdraw a proposal before finalize.
 9. **OZ ERC20Votes integration**: unmodified, checkpointed weights via `getPastVotes`. No fork.
-10. **Proposal threshold**: a minimum voting weight is required just to create a proposal, separate from quorum (which governs whether a vote passes). Without this, any zero-weight wallet could spam proposals. Matches the same safeguard in Zama's own confidential Governor reference implementation.
+10. **Proposal threshold**: a minimum voting weight is required just to create a proposal, separate from quorum (which governs whether a vote passes). Without this, any zero-weight wallet could spam proposals. Matches the same safeguard used in comparable confidential-governance reference implementations.
 
 ## The integration story
 
@@ -25,8 +25,8 @@ The "existing open-source protocol" here is **OpenZeppelin governance**, the fra
 
 UMBRA provides **confidentiality** (hiding *what*: amounts, choices, tallies), not **anonymity** (hiding *who*). Voter and proposer identities are always visible on-chain; only their choices and the numbers involved are encrypted. This is a deliberate boundary, not a limitation we're hiding:
 
-- **Voting weight is public.** Token balances are already public on every ERC-20, so hiding weight buys no real privacy and costs a hard cross-contract encrypted-read problem. Zama's own `ConfidentialERC20Votes` documents that *delegation* of encrypted weight leaks the account's encrypted balance to the delegatee, a leak channel that simply doesn't exist when weight is public by design. We cite this deliberately: public weight isn't a shortcut, it's the safer choice.
-- **Anonymity (who voted) is out of scope.** True anonymous voting needs zero-knowledge identity proofs (see Zama's *Suffragium* for a ZK+FHE combination), a different, complementary technology to Nox's TEE-based confidentiality. Nox's SDK also only supports encrypting `bool`/`uint16`/`uint256`/`int16`/`int256`, no encrypted strings, so sealed proposal *text* (as opposed to sealed proposal *numbers*) isn't achievable on Nox today either. See `feedback.md`.
+- **Voting weight is public.** Token balances are already public on every ERC-20, so hiding weight buys no real privacy and costs a hard cross-contract encrypted-read problem. A comparable FHE-based confidential-voting implementation documents that *delegation* of encrypted weight leaks the account's encrypted balance to the delegatee, a leak channel that simply doesn't exist when weight is public by design. We cite this deliberately: public weight isn't a shortcut, it's the safer choice.
+- **Anonymity (who voted) is out of scope.** True anonymous voting needs zero-knowledge identity proofs (published ZK+FHE hybrid designs explore exactly this combination), a different, complementary technology to Nox's TEE-based confidentiality. Nox's SDK also only supports encrypting `bool`/`uint16`/`uint256`/`int16`/`int256`, no encrypted strings, so sealed proposal *text* (as opposed to sealed proposal *numbers*) isn't achievable on Nox today either. See `feedback.md`.
 
 ## Architecture
 
@@ -80,7 +80,7 @@ Everything in this repository was designed and written during the WTF !! Summer 
 
 ## Explicitly out of scope (and why)
 
-- **Encrypted voting weight**: Zama's own code documents the delegation-leak this creates; see Privacy model above.
+- **Encrypted voting weight**: a comparable confidential-voting implementation documents the delegation-leak this creates; see Privacy model above.
 - **Multi-option N-way votes / bonded disputes / LP-style treasury diversification**: real feature depth, low demo value relative to build cost within the hackathon window.
 - **Sealed proposal text**: blocked by Nox's current type support (numeric types only).
 
