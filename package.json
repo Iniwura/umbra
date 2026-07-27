@@ -1,0 +1,26 @@
+{
+  "name": "umbra",
+  "version": "0.1.0",
+  "description": "Confidential governance + treasury execution for OZ Votes DAOs, built on iExec Nox",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "deploy:sepolia": "hardhat run scripts/deploy.js --network sepolia",
+    "test:loop": "hardhat run scripts/test-full-loop.js --network sepolia",
+    "test:resume": "hardhat run scripts/resume-settle.js --network sepolia",
+    "test:swap": "hardhat run scripts/test-swap-loop.js --network sepolia"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ethers": "^3.1.0",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.0",
+    "hardhat": "^2.26.0"
+  },
+  "dependencies": {
+    "@iexec-nox/handle": "0.1.0-beta.13",
+    "@iexec-nox/nox-confidential-contracts": "0.2.2",
+    "@iexec-nox/nox-protocol-contracts": "0.2.4",
+    "@openzeppelin/contracts": "^5.4.0",
+    "solc": "^0.8.35"
+  }
+}
