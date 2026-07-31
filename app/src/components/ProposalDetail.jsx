@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { formatEther, isAddress } from "ethers";
 import { getSession, publicDecryptWithRetry, decryptWithRetry, encryptUint256 } from "../lib/nox";
-import { ADDR, STATE_NAMES, STATE_CHIPS, VOTE_FOR, VOTE_AGAINST, VOTE_ABSTAIN, KIND_SWAP } from "../lib/contracts";
+import { ADDR, STATE_NAMES, STATE_CHIPS, VOTE_FOR, VOTE_AGAINST, VOTE_ABSTAIN, KIND_SWAP, EVENT_LOOKBACK_BLOCKS } from "../lib/contracts";
 import { Redacted, StateChip, Countdown, toast, short, errMsg, splitProposalText, parseCategory } from "./ui";
 import StatusTimeline from "./StatusTimeline";
-import { resolveInput } from "../lib/events";
+import { resolveInput, queryLogsChunked } from "../lib/events";
 
 // Proposal detail: the split panel is the heart of the demo, the public
 // record (what any block explorer sees) beside your clearance-gated view.
@@ -18,7 +18,9 @@ export default function ProposalDetail({ id, onBack, refreshKey, bumpRefresh }) 
   const [state, setState] = useState(0);
   const [handles, setHandles] = useState(null);
   const [voted, setVoted] = useState(false);
-  const [myWeight, setMyWeight] = useState(null);
+  const [myWeight, setMyWeight] = useState(null); // real weight AT THIS PROPOSAL'S snapshot, not current
+  const [currentWeight, setCurrentWeight] = useState(null); // live weight, for contrast in the message
+  const [snapshotBlock, setSnapshotBlock] = useState(null);
   const [auditor, setAuditor] = useState(null);
 
   const [amountView, setAmountView] = useState(null);
@@ -44,7 +46,7 @@ export default function ProposalDetail({ id, onBack, refreshKey, bumpRefresh }) 
   }, []);
 
   async function load() {
-    const [prop, st, h, hv, aud, weight] = await Promise.all([
+    const [prop, st, h, hv, aud, live] = await Promise.all([
       s.governor.getProposal(id),
       s.governor.state(id),
       s.governor.getHandles(id),
@@ -57,7 +59,28 @@ export default function ProposalDetail({ id, onBack, refreshKey, bumpRefresh }) 
     setHandles(h);
     setVoted(hv);
     setAuditor(aud);
-    setMyWeight(weight);
+    setCurrentWeight(live);
+
+    // Find this proposal's real creation block from its own event, then
+    // read the exact same historical checkpoint the contract itself
+    // checks, rather than guessing from live weight. This is the only
+    // way to give an accurate, proposal-specific answer instead of a
+    // generic rule explanation.
+    try {
+      const latest = await s.provider.getBlockNumber();
+      const from = Math.max(0, latest - EVENT_LOOKBACK_BLOCKS);
+      const logs = await queryLogsChunked(s.governor, s.governor.filters.ProposalCreated(id), from, latest);
+      if (logs[0]) {
+        const snap = logs[0].blockNumber - 1;
+        setSnapshotBlock(snap);
+        const historical = await s.votes.getPastVotes(s.address, snap);
+        setMyWeight(historical);
+      } else {
+        setMyWeight(null); // outside lookback window, can't determine precisely
+      }
+    } catch {
+      setMyWeight(null);
+    }
   }
 
   useEffect(() => {
@@ -289,10 +312,13 @@ export default function ProposalDetail({ id, onBack, refreshKey, bumpRefresh }) 
       {/* --------------------------------------------------- vote, front and center */}
       {votingOpen && !voted && myWeight !== null && myWeight === 0n && (
         <div className="notice warn">
-          This wallet has no voting power (checked before you'd ever hit a failed
-          transaction). Claim UMV and self-delegate on the Dashboard, then vote on
-          proposals created after that, weight is checked as of each proposal's
-          creation block.
+          This wallet has 0 UMV as of block #{snapshotBlock} (when this proposal was
+          created){currentWeight !== null && currentWeight > 0n
+            ? `, even though it holds ${formatEther(currentWeight)} UMV right now. Voting
+               weight is locked in at each proposal's own creation block, gaining weight
+               afterward doesn't apply to a proposal that already existed.`
+            : ". Claim UMV and self-delegate on the Dashboard first."}{" "}
+          Vote on a proposal created after you gained weight instead.
         </div>
       )}
       {votingOpen && !voted && myWeight !== null && myWeight > 0n && (

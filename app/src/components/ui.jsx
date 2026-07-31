@@ -1,4 +1,49 @@
 import React, { useEffect, useState, useRef } from "react";
+import { Interface } from "ethers";
+import { GOVERNOR_ABI, VOTES_ABI } from "../lib/contracts";
+
+// Every custom error from every contract, merged into one interface.
+// This exists because wallet-level estimateGas failures don't always
+// get auto-decoded by ethers, they come back as raw revert data through
+// a different code path than a normal mined-transaction revert. Rather
+// than hope ethers catches it, decode the selector ourselves, always.
+const ERROR_INTERFACE = new Interface([...GOVERNOR_ABI, ...VOTES_ABI].filter((f) => f.startsWith("error ")));
+
+const FRIENDLY_ERRORS = {
+  NoVotingPower: "This wallet had no voting power when this proposal was created. Claiming or delegating after a proposal already exists doesn't apply to it retroactively, only to proposals created after.",
+  AlreadyVoted: "This wallet already voted on this proposal.",
+  VotingClosed: "Voting has already closed on this proposal.",
+  VotingStillOpen: "Voting is still open, this isn't available yet.",
+  AlreadyFinalized: "This proposal has already been finalized.",
+  NotFinalized: "This proposal hasn't been finalized yet.",
+  AlreadySettled: "This proposal has already been settled.",
+  NotSettled: "This proposal hasn't been settled yet.",
+  NotPassed: "This proposal didn't pass, there's nothing to execute.",
+  AlreadyExecuted: "This proposal has already been executed.",
+  InvalidRecipient: "That address isn't valid.",
+  NotAdmin: "Only the DAO admin can do this.",
+  NotProposer: "Only the original proposer can do this.",
+  AlreadyCanceled: "This proposal was already canceled.",
+  WrongKind: "That action doesn't apply to this kind of proposal.",
+  NoClearanceRight: "Only the proposer or recipient can share clearance on this proposal.",
+  BelowProposalThreshold: "This wallet doesn't hold enough voting weight to create a proposal yet.",
+  InvalidVotingDuration: "That voting duration is outside the allowed range.",
+  AlreadyClaimed: "This wallet already claimed its one-time UMV allotment.",
+};
+
+// Pull raw revert data out of an error object, whatever shape the
+// wallet or ethers happened to wrap it in, then decode it ourselves.
+function manuallyDecodeRevert(e) {
+  const data = e?.data || e?.info?.error?.data || e?.error?.data || e?.revert?.data;
+  if (typeof data !== "string" || !data.startsWith("0x") || data.length < 10) return null;
+  try {
+    const parsed = ERROR_INTERFACE.parseError(data);
+    if (!parsed) return null;
+    return FRIENDLY_ERRORS[parsed.name] || parsed.name;
+  } catch {
+    return null;
+  }
+}
 
 // ------------------------------------------------------------- CountUp
 // Shared animated number, used on the landing page and now the app's
@@ -169,6 +214,8 @@ export function splitProposalText(description) {
 
 export function errMsg(e) {
   console.error("UMBRA error:", e);
+  const decoded = manuallyDecodeRevert(e);
+  if (decoded) return decoded;
   const m = e?.reason || e?.shortMessage || e?.message || String(e);
   if (m.includes("user rejected")) return "Transaction rejected in wallet.";
   if (m.length > 160) return m.slice(0, 160) + "…";
