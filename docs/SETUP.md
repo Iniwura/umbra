@@ -57,6 +57,7 @@ Open the printed localhost URL with a browser wallet (Rabby or MetaMask) connect
 
 ### Create a proposal
 - Requires holding at least the proposal threshold in voting weight, separate from quorum, this stops zero-weight wallets from spamming proposals. The drawer shows the real threshold and your current weight before you can submit.
+- Pick a voting duration from 15 minutes to 7 days, bounded on-chain, not a single fixed window baked in at deploy.
 - **Payout**: recipient address, description, amount (encrypted client-side)
 - **Swap**: token-in / token-out addresses, description, amountIn (sealed through the entire vote)
 - Toggle "reveal exact tallies" if you want counts public after finalize; otherwise only pass/fail ever becomes public

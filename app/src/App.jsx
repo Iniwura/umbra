@@ -426,11 +426,23 @@ function NewProposal({ onCreated }) {
   const [busy, setBusy] = useState(false);
   const [threshold, setThreshold] = useState(null);
   const [myWeight, setMyWeight] = useState(null);
+  const [minPeriod, setMinPeriod] = useState(null);
+  const [maxPeriod, setMaxPeriod] = useState(null);
+  const [duration, setDuration] = useState(900); // 15 min default, adjusted once real bounds load
 
   useEffect(() => {
-    Promise.all([s.governor.proposalThreshold(), s.votes.getVotes(s.address)])
-      .then(([t, w]) => { setThreshold(t); setMyWeight(w); })
-      .catch(() => {});
+    Promise.all([
+      s.governor.proposalThreshold(),
+      s.votes.getVotes(s.address),
+      s.governor.minVotingPeriod(),
+      s.governor.maxVotingPeriod(),
+    ]).then(([t, w, mn, mx]) => {
+      setThreshold(t);
+      setMyWeight(w);
+      setMinPeriod(Number(mn));
+      setMaxPeriod(Number(mx));
+      setDuration((d) => Math.min(Math.max(d, Number(mn)), Number(mx)));
+    }).catch(() => {});
   }, []);
 
   async function submit() {
@@ -457,8 +469,8 @@ function NewProposal({ onCreated }) {
       toast("Submitting proposal. The chain only ever sees the handle…");
       const tx =
         kind === "payout"
-          ? await s.governor.propose(resolvedRecipient, description.trim(), revealTallies, handle, handleProof)
-          : await s.governor.proposeSwap(description.trim(), revealTallies, tokenIn, tokenOut, handle, handleProof);
+          ? await s.governor.propose(resolvedRecipient, description.trim(), revealTallies, duration, handle, handleProof)
+          : await s.governor.proposeSwap(description.trim(), revealTallies, duration, tokenIn, tokenOut, handle, handleProof);
       await tx.wait();
       toast(kind === "payout" ? "Proposal created. Amount is sealed." : "Swap proposal created. Amount sealed until execution.", "ok");
       onCreated();
@@ -515,6 +527,27 @@ function NewProposal({ onCreated }) {
           {kind === "payout"
             ? "Nobody but the recipient (and auditor) will ever see this number."
             : "Sealed through the entire voting window. Only unsealed at execution, if the proposal passes."}
+        </div>
+      </div>
+      <div className="field">
+        <label>Voting duration</label>
+        <select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
+          {[
+            [900, "15 minutes"],
+            [3600, "1 hour"],
+            [86400, "1 day"],
+            [259200, "3 days"],
+            [604800, "7 days"],
+          ]
+            .filter(([secs]) => minPeriod === null || (secs >= minPeriod && secs <= maxPeriod))
+            .map(([secs, label]) => (
+              <option key={secs} value={secs}>{label}</option>
+            ))}
+        </select>
+        <div className="field-hint">
+          {minPeriod !== null
+            ? `Bounded on-chain: ${minPeriod / 60} minutes to ${Math.round(maxPeriod / 86400)} days.`
+            : "Loading allowed range…"}
         </div>
       </div>
       <div className="field toggle-row">

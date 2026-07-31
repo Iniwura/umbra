@@ -15,7 +15,9 @@ const UNISWAP_V2_ROUTER = "0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3";
 
 const QUORUM = ethers.parseEther("50"); // 50 UMV total weight required
 const PROPOSAL_THRESHOLD = ethers.parseEther("10"); // min weight to CREATE a proposal, distinct from quorum
-const VOTING_PERIOD = 15 * 60; // 15 minutes, demo-friendly window
+const MIN_VOTING_PERIOD = 5 * 60;   // 5 minutes, floor
+const MAX_VOTING_PERIOD = 7 * 24 * 60 * 60; // 7 days, ceiling
+const DEFAULT_VOTING_PERIOD = 15 * 60; // what the CLI test scripts use, well within bounds
 
 const ROUTER_ABI = [
   "function addLiquidity(address tokenA, address tokenB, uint amountADesired, uint amountBDesired, uint amountAMin, uint amountBMin, address to, uint deadline) returns (uint amountA, uint amountB, uint liquidity)",
@@ -55,7 +57,8 @@ async function main() {
     UNISWAP_V2_ROUTER,
     QUORUM,
     PROPOSAL_THRESHOLD,
-    VOTING_PERIOD
+    MIN_VOTING_PERIOD,
+    MAX_VOTING_PERIOD
   );
   await governor.waitForDeployment();
   console.log("UmbraGovernor  :", await governor.getAddress());

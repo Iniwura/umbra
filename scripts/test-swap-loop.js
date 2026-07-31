@@ -34,6 +34,7 @@ async function main() {
   let tx = await governor.proposeSwap(
     "Diversify treasury: USDX -> GLD",
     true,
+    15 * 60, // 15 minute voting window, well within the contract's min/max bounds
     USDX_TOKEN,
     GLD_TOKEN,
     amountHandle,

@@ -33,7 +33,8 @@ const FEATURES = [
   ["07", "Shareable clearance", "Proposer or recipient can extend read access to any address: a co-signer, a council member, a lawyer. Disclosure as a user right."],
   ["08", "Proposer withdrawal", "Cancel any proposal before finalize. Standard governance hygiene, unchanged by the encryption underneath."],
   ["09", "Unmodified OZ Votes", "Voting weight comes from stock OpenZeppelin ERC20Votes checkpoints. No fork. Any OZ DAO can plug in."],
-  ["10", "Proposal threshold", "A minimum voting weight is required just to create a proposal, separate from quorum. Stops zero-weight spam, matches Zama's own confidential Governor reference."],
+  ["10", "Proposal threshold", "A minimum voting weight is required just to create a proposal, separate from quorum. Stops zero-weight spam, matches comparable confidential-governance reference implementations."],
+  ["11", "Proposer-selected duration", "Each proposal picks its own voting window, 15 minutes to 7 days, bounded on-chain by a min/max set at deploy. Not one fixed period baked in forever."],
 ];
 
 
@@ -95,7 +96,7 @@ export default function Home({ connected, onConnect, onGoTab }) {
       <GovernanceFlow />
 
       <section className="manifesto" id="features">
-        <h2 className="reveal">Ten mechanisms. Zero forks.</h2>
+        <h2 className="reveal">Eleven mechanisms. Zero forks.</h2>
         <p className="mani-kicker reveal">Every one of these runs live on Sepolia today.</p>
         {FEATURES.map(([num, name, desc]) => (
           <div className="mani-item reveal" key={num}>

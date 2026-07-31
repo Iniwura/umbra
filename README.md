@@ -16,6 +16,7 @@ DAOs leak everything: how whales vote, what the treasury is about to do, and how
 8. **Cancel**: the proposer can withdraw a proposal before finalize.
 9. **OZ ERC20Votes integration**: unmodified, checkpointed weights via `getPastVotes`. No fork.
 10. **Proposal threshold**: a minimum voting weight is required just to create a proposal, separate from quorum (which governs whether a vote passes). Without this, any zero-weight wallet could spam proposals. Matches the same safeguard used in comparable confidential-governance reference implementations.
+11. **Proposer-selected voting duration**: each proposal picks its own voting window (15 minutes to 7 days), bounded on-chain by a min/max the DAO set at deploy. Not a single fixed period baked in forever.
 
 ## The integration story
 
@@ -51,12 +52,12 @@ execute(): ERC-7984 confidentialTransfer          executeSwap(): amount unseals
 
 | Contract | Address |
 |---|---|
-| UmbraVotesToken (OZ ERC20Votes) | `0x2b744Ff19B5b178dE69d66A9DA07e0301C911B4d` |
-| ConfidentialUSD (ERC-7984) | `0x3425492196a99B8FFdEB448abaA7D710f09E0Cf6` |
-| USDX (swap demo token) | `0x055095E83789183D9930CEAAA0e06d437E36e767` |
-| GLD (swap demo token) | `0x8545F760A77f987A62fB9c51cb89be054223C0da` |
-| UmbraGovernor | `0x64F110afD26Dd41716791dc5F1C65f59d7da26f3` |
-| UmbraProfiles | `0x75dAB2A8fEd82d0B9428Df5Ce26359A6fc8E7AC0` |
+| UmbraVotesToken (OZ ERC20Votes) | `0x826602ce63633F7054De4cF1E737a4C48246a59D` |
+| ConfidentialUSD (ERC-7984) | `0x21aB04885e54504d690ef8117CBA312312960efF` |
+| USDX (swap demo token) | `0xA4930084c5ce6E2A13fde3974e77d1D57455E505` |
+| GLD (swap demo token) | `0xD71B2Dca8300aBBb2c2209F123697733954d4Dc4` |
+| UmbraGovernor | `0x93F4eaB672aF1404E16f56A4d54f1b76A1832cc8` |
+| UmbraProfiles | `0x5A2059C6cdD17a85d2135BA13C675C343fcA6653` |
 | Uniswap V2 Router (canonical, unmodified) | `0xeE567Fe1712Faf6149d80dA1E6934E354124CfE3` |
 
 ## Quick start

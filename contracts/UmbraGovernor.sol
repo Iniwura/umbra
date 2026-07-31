@@ -96,7 +96,8 @@ contract UmbraGovernor {
 
     uint256 public immutable quorumVotes;    // min total weight for validity
     uint256 public immutable proposalThreshold; // min weight to CREATE a proposal
-    uint48 public immutable votingPeriod;    // seconds
+    uint48 public immutable minVotingPeriod; // seconds, floor on proposer's choice
+    uint48 public immutable maxVotingPeriod; // seconds, ceiling on proposer's choice
 
     uint256 public proposalCount;
     mapping(uint256 => Proposal) internal _proposals;
@@ -146,6 +147,7 @@ contract UmbraGovernor {
     error AlreadyCanceled();
     error WrongKind();
     error BelowProposalThreshold();
+    error InvalidVotingDuration();
     error NoClearanceRight();
 
     // --------------------------------------------------------- constructor
@@ -156,14 +158,16 @@ contract UmbraGovernor {
         IUniswapV2Router02 swapRouter_,
         uint256 quorumVotes_,
         uint256 proposalThreshold_,
-        uint48 votingPeriod_
+        uint48 minVotingPeriod_,
+        uint48 maxVotingPeriod_
     ) {
         votesToken = votesToken_;
         treasuryToken = treasuryToken_;
         swapRouter = swapRouter_;
         quorumVotes = quorumVotes_;
         proposalThreshold = proposalThreshold_;
-        votingPeriod = votingPeriod_;
+        minVotingPeriod = minVotingPeriod_;
+        maxVotingPeriod = maxVotingPeriod_;
         admin = msg.sender;
     }
 
@@ -191,11 +195,12 @@ contract UmbraGovernor {
         address recipient,
         string calldata description,
         bool revealTallies,
+        uint48 votingDuration,
         externalEuint256 amountHandle,
         bytes calldata amountProof
     ) external returns (uint256 id) {
         if (recipient == address(0)) revert InvalidRecipient();
-        id = _initProposal(description, revealTallies, amountHandle, amountProof);
+        id = _initProposal(description, revealTallies, votingDuration, amountHandle, amountProof);
         Proposal storage p = _proposals[id];
         p.kind = ProposalKind.Payout;
         p.recipient = recipient;
@@ -216,13 +221,14 @@ contract UmbraGovernor {
     function proposeSwap(
         string calldata description,
         bool revealTallies,
+        uint48 votingDuration,
         address tokenIn,
         address tokenOut,
         externalEuint256 amountHandle,
         bytes calldata amountProof
     ) external returns (uint256 id) {
         if (tokenIn == address(0) || tokenOut == address(0)) revert InvalidRecipient();
-        id = _initProposal(description, revealTallies, amountHandle, amountProof);
+        id = _initProposal(description, revealTallies, votingDuration, amountHandle, amountProof);
         Proposal storage p = _proposals[id];
         p.kind = ProposalKind.Swap;
         p.tokenIn = tokenIn;
@@ -233,13 +239,21 @@ contract UmbraGovernor {
         emit ProposalCreated(id, msg.sender, address(0), description, p.voteEnd, revealTallies);
     }
 
+    /// @notice Proposer picks the voting window per proposal, bounded by
+    ///         minVotingPeriod/maxVotingPeriod so nobody can sneak a
+    ///         proposal through on a near-zero window, or leave one that
+    ///         never resolves.
     function _initProposal(
         string calldata description,
         bool revealTallies,
+        uint48 votingDuration,
         externalEuint256 amountHandle,
         bytes calldata amountProof
     ) internal returns (uint256 id) {
         if (votesToken.getVotes(msg.sender) < proposalThreshold) revert BelowProposalThreshold();
+        if (votingDuration < minVotingPeriod || votingDuration > maxVotingPeriod) {
+            revert InvalidVotingDuration();
+        }
 
         id = ++proposalCount;
         Proposal storage p = _proposals[id];
@@ -247,7 +261,7 @@ contract UmbraGovernor {
         p.proposer = msg.sender;
         p.description = description;
         p.snapshot = block.number - 1; // OZ Votes checkpoint: past block only
-        p.voteEnd = uint48(block.timestamp) + votingPeriod;
+        p.voteEnd = uint48(block.timestamp) + votingDuration;
         p.revealTallies = revealTallies;
 
         // Verify the encryption proof and take ownership of the amount.

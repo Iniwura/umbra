@@ -45,6 +45,7 @@ async function main() {
     signer.address, // recipient = self, for this test
     "Fund contributor for Q3 audit work",
     true, // revealTallies = true, so we can also see the encrypted tallies decrypt
+    15 * 60, // 15 minute voting window, well within the contract's min/max bounds
     amountHandle,
     amountProof
   );
