@@ -3,7 +3,7 @@ import { parseEther, formatEther, isAddress, Contract } from "ethers";
 import { connect, getSession, disconnect, encryptUint256, resolveName, cachedName, decryptWithRetry, ZERO_HANDLE } from "./lib/nox";
 import { ADDR, STATE_NAMES, STATE_CHIPS, KIND_SWAP, ERC20_ABI, CHAIN_ID } from "./lib/contracts";
 import { buildNotifications, resolveInput, invalidateUsernameIndex } from "./lib/events";
-import { Redacted, StateChip, Countdown, ToastHost, toast, short, errMsg, ErrorBoundary, CountUp } from "./components/ui";
+import { Redacted, StateChip, Countdown, ToastHost, toast, short, errMsg, ErrorBoundary, CountUp, splitProposalText, parseCategory, CATEGORIES } from "./components/ui";
 import ProposalDetail from "./components/ProposalDetail";
 import Home from "./components/Home";
 import Onboarding from "./components/Onboarding";
@@ -330,6 +330,7 @@ function UsernamePrompt({ current, onClose, onSet }) {
 
 function Proposals({ proposals, loadError, onRetry, onOpen, onNew }) {
   const [filter, setFilter] = useState("all");
+  const [catFilter, setCatFilter] = useState("all");
 
   if (loadError && proposals === null) {
     return (
@@ -351,9 +352,13 @@ function Proposals({ proposals, loadError, onRetry, onOpen, onNew }) {
   }
 
   const shown = proposals.filter(({ p, st }) => {
-    if (filter === "active") return st === 0;
-    if (filter === "payout") return Number(p.kind) !== KIND_SWAP;
-    if (filter === "swap") return Number(p.kind) === KIND_SWAP;
+    if (filter === "active" && st !== 0) return false;
+    if (filter === "payout" && Number(p.kind) === KIND_SWAP) return false;
+    if (filter === "swap" && Number(p.kind) !== KIND_SWAP) return false;
+    if (catFilter !== "all") {
+      const { category } = parseCategory(splitProposalText(p.description).title);
+      if (category !== catFilter) return false;
+    }
     return true;
   });
 
@@ -367,10 +372,18 @@ function Proposals({ proposals, loadError, onRetry, onOpen, onNew }) {
       <p className="page-sub">
         Ballots are encrypted, tallies are computed blind, and only the outcome is published.
       </p>
-      <div className="btn-row" style={{ marginBottom: 16 }}>
+      <div className="btn-row" style={{ marginBottom: 16, alignItems: "center" }}>
         {[["all", "All"], ["active", "Active"], ["payout", "Payouts"], ["swap", "Swaps"]].map(([k, l]) => (
           <button key={k} className={k === filter ? "btn" : "btn-ghost"} style={{ padding: "7px 14px", fontSize: 12.5 }} onClick={() => setFilter(k)}>{l}</button>
         ))}
+        <select
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          style={{ marginLeft: 8, padding: "7px 10px", fontSize: 12.5, borderRadius: 7, border: "1px solid var(--line)", background: "var(--panel)", color: "var(--ink)" }}
+        >
+          <option value="all">All categories</option>
+          {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
       </div>
       {shown.length === 0 ? (
         <div className="empty">
@@ -381,11 +394,13 @@ function Proposals({ proposals, loadError, onRetry, onOpen, onNew }) {
         shown.map(({ id, p, st }) => {
           const isSwap = Number(p.kind) === KIND_SWAP;
           const proposerName = cachedName(p.proposer);
+          const { category: cat, title: cleanTitle } = parseCategory(splitProposalText(p.description).title);
           return (
             <div key={id} className="card" style={{ cursor: "pointer" }} onClick={() => onOpen(id)}>
               <div className="card-row">
                 <h3 className="card-title">
-                  #{id}: {p.description}{" "}
+                  #{id}: {cleanTitle}{" "}
+                  {cat && <span className="chip chip-category">{cat}</span>}{" "}
                   <span className="chip chip-public" style={{ marginLeft: 4 }}>{isSwap ? "swap" : "payout"}</span>
                 </h3>
                 <span style={{ flex: 1 }} />
@@ -416,9 +431,12 @@ function Proposals({ proposals, loadError, onRetry, onOpen, onNew }) {
 
 function NewProposal({ onCreated }) {
   const s = getSession();
+  const [step, setStep] = useState("form"); // "form" | "review"
   const [kind, setKind] = useState("payout");
   const [recipient, setRecipient] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [details, setDetails] = useState("");
   const [amount, setAmount] = useState("");
   const [tokenIn, setTokenIn] = useState(ADDR.usdx);
   const [tokenOut, setTokenOut] = useState(ADDR.gld);
@@ -429,6 +447,7 @@ function NewProposal({ onCreated }) {
   const [minPeriod, setMinPeriod] = useState(null);
   const [maxPeriod, setMaxPeriod] = useState(null);
   const [duration, setDuration] = useState(900); // 15 min default, adjusted once real bounds load
+  const [resolvedRecipient, setResolvedRecipient] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -445,8 +464,12 @@ function NewProposal({ onCreated }) {
     }).catch(() => {});
   }, []);
 
-  async function submit() {
-    if (!description.trim()) return toast("Add a short description.", "err");
+  const durationLabel = {
+    900: "15 minutes", 3600: "1 hour", 86400: "1 day", 259200: "3 days", 604800: "7 days",
+  }[duration] || `${Math.round(duration / 60)} minutes`;
+
+  async function goReview() {
+    if (!title.trim()) return toast("Add a title.", "err");
     let wei;
     try {
       wei = parseEther(amount);
@@ -454,13 +477,22 @@ function NewProposal({ onCreated }) {
     } catch {
       return toast("Amount must be a positive number.", "err");
     }
-    let resolvedRecipient = recipient;
     if (kind === "payout") {
-      resolvedRecipient = await resolveInput(recipient);
-      if (!resolvedRecipient) return toast("Recipient isn't a valid address or a known username.", "err");
+      const r = await resolveInput(recipient);
+      if (!r) return toast("Recipient isn't a valid address or a known username.", "err");
+      setResolvedRecipient(r);
     } else {
       if (!isAddress(tokenIn) || !isAddress(tokenOut)) return toast("Token addresses missing or invalid.", "err");
     }
+    setStep("review");
+  }
+
+  async function submit() {
+    const description = details.trim()
+      ? `[${category}] ${title.trim()}\n\n${details.trim()}`
+      : `[${category}] ${title.trim()}`;
+    let wei;
+    try { wei = parseEther(amount); } catch { return; }
 
     setBusy(true);
     try {
@@ -469,8 +501,8 @@ function NewProposal({ onCreated }) {
       toast("Submitting proposal. The chain only ever sees the handle…");
       const tx =
         kind === "payout"
-          ? await s.governor.propose(resolvedRecipient, description.trim(), revealTallies, duration, handle, handleProof)
-          : await s.governor.proposeSwap(description.trim(), revealTallies, duration, tokenIn, tokenOut, handle, handleProof);
+          ? await s.governor.propose(resolvedRecipient, description, revealTallies, duration, handle, handleProof)
+          : await s.governor.proposeSwap(description, revealTallies, duration, tokenIn, tokenOut, handle, handleProof);
       await tx.wait();
       toast(kind === "payout" ? "Proposal created. Amount is sealed." : "Swap proposal created. Amount sealed until execution.", "ok");
       onCreated();
@@ -479,6 +511,40 @@ function NewProposal({ onCreated }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (step === "review") {
+    return (
+      <div>
+        <div className="field-hint" style={{ marginBottom: 16 }}>
+          Nothing has been signed yet. This is exactly what will be submitted.
+        </div>
+        <div className="card" style={{ margin: "0 0 16px" }}>
+          <div className="kv-label">{kind === "payout" ? "Payout" : "Treasury swap"} <span className="chip chip-category">{category}</span></div>
+          <h3 style={{ margin: "6px 0 4px", fontSize: 20 }}>{title}</h3>
+          {details && <p className="card-desc" style={{ whiteSpace: "pre-wrap" }}>{details}</p>}
+        </div>
+        <div className="grid2" style={{ marginBottom: 16 }}>
+          {kind === "payout" ? (
+            <div className="kv"><div className="kv-label">Recipient</div><div className="kv-value">{short(resolvedRecipient)}</div></div>
+          ) : (
+            <>
+              <div className="kv"><div className="kv-label">Token in</div><div className="kv-value">{short(tokenIn)}</div></div>
+              <div className="kv"><div className="kv-label">Token out</div><div className="kv-value">{short(tokenOut)}</div></div>
+            </>
+          )}
+          <div className="kv"><div className="kv-label">Amount, will be encrypted</div><div className="kv-value">{amount} {kind === "payout" ? "cUSD" : "token-in units"}</div></div>
+          <div className="kv"><div className="kv-label">Voting duration</div><div className="kv-value">{durationLabel}</div></div>
+          <div className="kv"><div className="kv-label">Tally reveal</div><div className="kv-value">{revealTallies ? "On, publicly revealed after finalize" : "Off, result-only"}</div></div>
+        </div>
+        <div className="btn-row">
+          <button className="btn-ghost" onClick={() => setStep("form")} disabled={busy}>Back and edit</button>
+          <button className="btn" onClick={submit} disabled={busy}>
+            {busy ? <span className="spin" /> : null}Confirm and create
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -517,8 +583,18 @@ function NewProposal({ onCreated }) {
         </div>
       )}
       <div className="field">
-        <label>Description</label>
-        <textarea placeholder="What is this proposal for?" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <label>Category</label>
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <label>Title</label>
+        <input type="text" placeholder="Security audit grant: Nox integration review" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div className="field">
+        <label>Details (optional)</label>
+        <textarea placeholder="More context for anyone deciding how to vote." value={details} onChange={(e) => setDetails(e.target.value)} />
       </div>
       <div className="field">
         <label>Amount ({kind === "payout" ? "cUSD" : "token-in units"}), will be encrypted</label>
@@ -557,8 +633,8 @@ function NewProposal({ onCreated }) {
       <div className="field-hint" style={{ marginTop: -8, marginBottom: 14 }}>
         Off = result-only disclosure: the world learns passed or defeated, never the counts.
       </div>
-      <button className="btn" onClick={submit} disabled={busy || (threshold !== null && myWeight < threshold)}>
-        {busy ? <span className="spin" /> : null}Create proposal
+      <button className="btn" onClick={goReview} disabled={threshold !== null && myWeight < threshold}>
+        Review proposal
       </button>
     </div>
   );

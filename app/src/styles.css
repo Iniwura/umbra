@@ -186,6 +186,7 @@ html, body {
 .chip-executed { background: var(--umbra); color: #d9d2f2; }
 .chip-canceled { background: #ece9f4; color: var(--ink-faint); text-decoration: line-through; }
 .chip-public   { background: var(--panel-soft); color: var(--ink-soft); border: 1px solid var(--line); }
+.chip-category { background: transparent; color: var(--ink-faint); border: 1px solid var(--line); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10.5px; }
 .chip-cleared  { background: var(--panel-soft); color: var(--ink); border: 1px solid var(--line); }
 
 /* ------------------------------------------------- SIGNATURE: redaction */

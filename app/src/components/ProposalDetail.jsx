@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { formatEther, isAddress } from "ethers";
 import { getSession, publicDecryptWithRetry, decryptWithRetry, encryptUint256 } from "../lib/nox";
 import { ADDR, STATE_NAMES, STATE_CHIPS, VOTE_FOR, VOTE_AGAINST, VOTE_ABSTAIN, KIND_SWAP } from "../lib/contracts";
-import { Redacted, StateChip, Countdown, toast, short, errMsg } from "./ui";
+import { Redacted, StateChip, Countdown, toast, short, errMsg, splitProposalText, parseCategory } from "./ui";
 import StatusTimeline from "./StatusTimeline";
 import { resolveInput } from "../lib/events";
 
@@ -241,7 +241,12 @@ export default function ProposalDetail({ id, onBack, refreshKey, bumpRefresh }) 
       <div className="card" style={{ marginTop: 14 }}>
         <div className="card-row">
           <h2 className="card-title" style={{ fontSize: 20 }}>
-            #{String(id)}: {p.description}{" "}
+            #{String(id)}: {parseCategory(splitProposalText(p.description).title).title}{" "}
+            {parseCategory(splitProposalText(p.description).title).category && (
+              <span className="chip chip-category" style={{ marginLeft: 6 }}>
+                {parseCategory(splitProposalText(p.description).title).category}
+              </span>
+            )}{" "}
             <span className="chip chip-public" style={{ marginLeft: 6 }}>
               {isSwap ? "swap" : "payout"}
             </span>
@@ -249,6 +254,11 @@ export default function ProposalDetail({ id, onBack, refreshKey, bumpRefresh }) 
           <span style={{ flex: 1 }} />
           <StateChip state={state} names={STATE_NAMES} classes={STATE_CHIPS} />
         </div>
+        {splitProposalText(p.description).body && (
+          <p className="card-desc" style={{ whiteSpace: "pre-wrap" }}>
+            {splitProposalText(p.description).body}
+          </p>
+        )}
         <p className="card-desc">
           Proposed by <span className="mono">{short(p.proposer)}</span>{" "}
           {isSwap ? (

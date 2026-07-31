@@ -149,6 +149,24 @@ export function short(addr) {
   return addr.slice(0, 6) + "…" + addr.slice(-4);
 }
 
+export const CATEGORIES = ["Governance", "Treasury", "Grant", "Partnership", "Protocol Upgrade", "Parameter Change", "Community", "Staking", "Security", "Other"];
+
+const CATEGORY_RE = /^\[([^\]]+)\]\s*/;
+
+// Category rides inside the title as a "[Category] " prefix, same string
+// on-chain, no new field, no redeploy, parsed back out for display.
+export function parseCategory(title) {
+  const m = (title || "").match(CATEGORY_RE);
+  if (!m) return { category: null, title: title || "" };
+  return { category: m[1], title: title.slice(m[0].length) };
+}
+
+export function splitProposalText(description) {
+  const idx = (description || "").indexOf("\n\n");
+  if (idx === -1) return { title: description || "", body: "" };
+  return { title: description.slice(0, idx), body: description.slice(idx + 2) };
+}
+
 export function errMsg(e) {
   console.error("UMBRA error:", e);
   const m = e?.reason || e?.shortMessage || e?.message || String(e);

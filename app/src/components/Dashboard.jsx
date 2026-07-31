@@ -3,7 +3,7 @@ import { formatEther, Contract } from "ethers";
 import { getSession, decryptWithRetry, ZERO_HANDLE } from "../lib/nox";
 import { ADDR, ERC20_ABI, STATE_NAMES, STATE_CHIPS } from "../lib/contracts";
 import { fetchActivity, timeAgo } from "../lib/events";
-import { Redacted, StateChip, Countdown, toast, short, errMsg, CountUp } from "./ui";
+import { Redacted, StateChip, Countdown, toast, short, errMsg, CountUp, splitProposalText, parseCategory } from "./ui";
 
 export default function Dashboard({ proposals, loadError, onRetry, onOpen, onGoTab }) {
   const s = getSession();
@@ -109,7 +109,7 @@ export default function Dashboard({ proposals, loadError, onRetry, onOpen, onGoT
           ) : (
             needsVote.map(({ id, p }) => (
               <div key={id} className="card-row" style={{ marginTop: 12, cursor: "pointer" }} onClick={() => onOpen(id)}>
-                <span style={{ fontWeight: 600, fontSize: 14 }}>#{id}: {p.description}</span>
+                <span style={{ fontWeight: 600, fontSize: 14 }}>#{id}: {parseCategory(splitProposalText(p.description).title).title}</span>
                 <span style={{ flex: 1 }} />
                 <Countdown until={Number(p.voteEnd)} />
               </div>
